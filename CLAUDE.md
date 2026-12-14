@@ -13,6 +13,10 @@ Snap and Scan (SNS for short; formerly Project Theia) is an inventory scanning a
 
 Earlier (2026-12-07): renamed the project from Project Theia to Snap and Scan. Machine names (AWS resources, env vars, worktree folders) use the `snapscan` prefix, which avoids confusion with Amazon SNS. The GitHub repo is `SanAdams/snap-and-scan`, and the worktree-hook escape hatch is now `SNAPSCAN_ALLOW_MAIN_EDIT`.
 
+## MVP task list
+
+The owner keeps the MVP task list in `.claude/MVP.md` in the main checkout. It's gitignored, so worktrees don't have it: read it there by absolute path. If the file isn't there, skip this section. Read it before starting deploy or MVP work. When you finish a task on it, update that task's row. The worktree hook allows edits to gitignored files under `.claude/`.
+
 ## Setup Commands
 
 ```bash
@@ -39,7 +43,7 @@ The real-photo eval photos (`backend/eval/images/`) and the photo library (`back
 
 ## Parallel sessions: one worktree per task
 
-Several Claude sessions may be open on this repo at once. They share the same files and git state, so never edit in the main checkout.
+Several Claude sessions may be open on this repo at once. They share the same files and git state, so never edit in the main checkout. The one exception is gitignored files under `.claude/`, such as `.claude/MVP.md`.
 
 1. At the start of a task that edits files, run `git worktree list` and `git branch --show-current`. If you are in the main checkout, do not edit there.
 2. Create your own worktree off the latest master in a sibling folder: `git fetch && git worktree add -b deploy/<card-id>-<slug> ../snapscan-<card-id> origin/master`. Work only inside it.

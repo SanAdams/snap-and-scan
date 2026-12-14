@@ -8,6 +8,10 @@ Exit code 2 blocks the tool call and shows stderr to Claude; 0 allows it. Any un
 problem (bad input, git missing) allows the call: this guardrail must never wedge a session.
 
 Escape hatch: set SNAPSCAN_ALLOW_MAIN_EDIT=1 (e.g. in .claude/settings.local.json "env").
+
+Gitignored files under .claude/ (local notes such as .claude/MVP.md) are allowed in the main
+checkout: they are not in git, so editing them cannot disturb another session's branch, and
+worktrees do not have them.
 """
 
 import json
@@ -61,6 +65,22 @@ def _git_dirs(directory: Path) -> tuple[Path, Path, str] | None:
     )
 
 
+def _is_ignored_local_note(path: Path, top: str) -> bool:
+    """True for a gitignored file under <top>/.claude/; tracked files there stay blocked."""
+    try:
+        rel = Path(os.path.realpath(path)).relative_to(Path(os.path.realpath(top)))
+    except ValueError:
+        return False
+    if not rel.parts or rel.parts[0] != ".claude":
+        return False
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", rel.as_posix()],
+        cwd=top,
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
 def main() -> int:
     if os.environ.get("SNAPSCAN_ALLOW_MAIN_EDIT") == "1":
         return 0
@@ -79,6 +99,11 @@ def main() -> int:
     # In a linked worktree --git-dir is <common>/worktrees/<name>, not the common dir.
     if os.path.normcase(str(git_dir)) != os.path.normcase(str(common_dir)):
         return 0
+    try:
+        if _is_ignored_local_note(path, top):
+            return 0
+    except Exception:
+        pass
     print(BLOCK_MESSAGE.format(path=path, top=top), file=sys.stderr)
     return 2
 

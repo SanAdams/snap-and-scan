@@ -115,3 +115,40 @@ def test_garbage_input_fails_open():
 
 def test_payload_without_a_path_is_allowed():
     assert run_hook({"tool_name": "Edit", "tool_input": {}}).returncode == 0
+
+
+def _add_claude_dir(main):
+    (main / ".gitignore").write_text(".claude/*\n!.claude/settings.json\n")
+    (main / ".claude").mkdir()
+    (main / ".claude" / "settings.json").write_text("{}\n")
+    _git(main, "add", ".")
+    _git(main, "commit", "-q", "-m", "claude dir")
+
+
+def test_allows_gitignored_note_under_claude_dir(repo):
+    main, _ = repo
+    _add_claude_dir(main)
+    assert run_hook(edit(main / ".claude" / "MVP.md", tool="Write")).returncode == 0
+
+
+def test_still_blocks_tracked_file_under_claude_dir(repo):
+    main, _ = repo
+    _add_claude_dir(main)
+    assert run_hook(edit(main / ".claude" / "settings.json")).returncode == 2
+
+
+def test_still_blocks_gitignored_file_outside_claude_dir(repo):
+    main, _ = repo
+    (main / ".gitignore").write_text("*.local\n")
+    _git(main, "add", ".")
+    _git(main, "commit", "-q", "-m", "ignore")
+    assert run_hook(edit(main / "notes.local", tool="Write")).returncode == 2
+
+
+def test_still_blocks_force_added_file_matching_ignore_pattern(repo):
+    main, _ = repo
+    _add_claude_dir(main)
+    (main / ".claude" / "shared.md").write_text("x\n")
+    _git(main, "add", "-f", ".claude/shared.md")
+    _git(main, "commit", "-q", "-m", "force-add")
+    assert run_hook(edit(main / ".claude" / "shared.md")).returncode == 2
